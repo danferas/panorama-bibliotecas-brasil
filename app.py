@@ -31,29 +31,54 @@ st.markdown(
 st.caption("Fonte: Ministério da Cultura | Base 2025–2026")
 
 # Filtros laterais
-st.sidebar.header("🔎 Filtros")
+st.sidebar.header("🔎 Explore os dados")
 
-regioes = st.sidebar.multiselect(
-    "Selecione as regiões:",
-    options=sorted(df["regiao"].unique()),
-    default=sorted(df["regiao"].unique())
+st.sidebar.caption(
+    "Personalize sua análise selecionando os filtros."
 )
 
-df_regiao = df[df["regiao"].isin(regioes)]
-
-estados = st.sidebar.multiselect(
-    "Selecione os estados:",
-    options=sorted(df_regiao["uf"].unique()),
-    default=sorted(df_regiao["uf"].unique())
+# Filtro por região
+regiao = st.sidebar.selectbox(
+    "🌎 Região",
+    ["Todas"] + sorted(df["regiao"].unique())
 )
 
-df_filtrado = df_regiao[
-    df_regiao["uf"].isin(estados)
-]
+if regiao == "Todas":
+    df_regiao = df.copy()
+else:
+    df_regiao = df[df["regiao"] == regiao]
 
-if df_filtrado.empty:
-    st.warning("Selecione ao menos uma região e um estado.")
-    st.stop()
+# Filtro por estado
+estado = st.sidebar.selectbox(
+    "📍 Estado",
+    ["Todos"] + sorted(df_regiao["uf"].unique())
+)
+
+if estado == "Todos":
+    df_estado = df_regiao.copy()
+else:
+    df_estado = df_regiao[df_regiao["uf"] == estado]
+
+# Filtro por tipo de biblioteca
+tipo = st.sidebar.selectbox(
+    "📚 Tipo de biblioteca",
+    ["Todos"] + sorted(
+        df_estado["tipo_biblioteca"].unique()
+    )
+)
+
+if tipo == "Todos":
+    df_filtrado = df_estado.copy()
+else:
+    df_filtrado = df_estado[
+        df_estado["tipo_biblioteca"] == tipo
+    ]
+
+st.sidebar.divider()
+
+st.sidebar.info(
+    f"📊 {len(df_filtrado):,} registros encontrados"
+)
 
 # Indicadores principais
 total = len(df_filtrado)
@@ -76,10 +101,33 @@ st.subheader("📊 Indicadores Gerais")
 
 col1, col2, col3, col4 = st.columns(4)
 
-col1.metric("Bibliotecas cadastradas", f"{total:,}")
-col2.metric("Bibliotecas públicas", f"{publicas:,}")
-col3.metric("Bibliotecas comunitárias", f"{comunitarias:,}")
-col4.metric("Municípios cadastrados", f"{municipios:,}")
+with col1:
+    st.metric(
+        label="📚 Bibliotecas cadastradas",
+        value=f"{total:,}",
+        border=True
+    )
+
+with col2:
+    st.metric(
+        label="🏛️ Bibliotecas públicas",
+        value=f"{publicas:,}",
+        border=True
+    )
+
+with col3:
+    st.metric(
+        label="🤝 Bibliotecas comunitárias",
+        value=f"{comunitarias:,}",
+        border=True
+    )
+
+with col4:
+    st.metric(
+        label="📍 Municípios cadastrados",
+        value=f"{municipios:,}",
+        border=True
+    )
 
 st.divider()
 
