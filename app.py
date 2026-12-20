@@ -20,15 +20,21 @@ def carregar_dados():
 
 df = carregar_dados()
 
-# Título
-st.title("📚 Panorama das Bibliotecas Públicas no Brasil")
+# CABEÇALHO
+
+st.title("Panorama das Bibliotecas no Brasil")
 
 st.markdown(
-    "Análise da distribuição geográfica das bibliotecas "
-    "públicas e comunitárias cadastradas no Brasil."
+    "Análise exploratória da distribuição geográfica "
+    "das bibliotecas públicas e comunitárias cadastradas."
 )
 
-st.caption("Fonte: Ministério da Cultura | Base 2025–2026")
+st.caption(
+    "Sistema Nacional de Bibliotecas Públicas | "
+    "Dados de referência: 2025–2026"
+)
+
+st.divider()
 
 # Filtros laterais
 st.sidebar.header("🔎 Explore os dados")
@@ -136,10 +142,10 @@ st.divider()
 # ==========================================
 
 aba1, aba2, aba3, aba4 = st.tabs([
-    "🏠 Visão Geral",
-    "🗺️ Distribuição Geográfica",
-    "📊 Análises",
-    "💡 Insights"
+    "Visão Geral",
+    "Distribuição Geográfica",
+    "Análises Comparativas",
+    "Insights"
 ])
 
 
@@ -156,7 +162,7 @@ with aba1:
         "públicas e comunitárias cadastradas no Brasil."
     )
 
-    st.subheader("🌎 Bibliotecas por Região")
+    st.subheader("Bibliotecas por Região")
 
     dados_regiao = (
         df_filtrado["regiao"]
@@ -189,7 +195,7 @@ with aba1:
         width="stretch"
     )
 
-    st.subheader("📚 Tipos de Bibliotecas")
+    st.subheader("Tipos de Bibliotecas")
 
     dados_tipo = (
         df_filtrado["tipo_biblioteca"]
@@ -231,7 +237,7 @@ with aba1:
 
 with aba2:
 
-    st.header("🗺️ Distribuição Geográfica")
+    st.header("Distribuição Geográfica")
 
     st.write(
         "Explore os estados e municípios com "
@@ -240,7 +246,7 @@ with aba2:
 
     # Ranking estadual
 
-    st.subheader("🏆 Ranking dos Estados")
+    st.subheader("Ranking dos Estados")
 
     dados_estados = (
         df_filtrado["uf"]
@@ -278,7 +284,7 @@ with aba2:
 
     # Ranking municipal
 
-    st.subheader("🏙️ Ranking Municipal")
+    st.subheader("Ranking Municipal")
 
     dados_municipios = (
         df_filtrado
@@ -328,7 +334,7 @@ with aba2:
 
 with aba3:
 
-    st.header("📊 Análises Comparativas")
+    st.header("Análises Comparativas")
 
     st.write(
         "Comparação da distribuição de bibliotecas "
@@ -394,7 +400,7 @@ with aba3:
 
 with aba4:
 
-    st.header("💡 Insights da Pesquisa")
+    st.header("Insights da Pesquisa")
 
     st.write(
         "Esta seção apresenta descobertas e "
