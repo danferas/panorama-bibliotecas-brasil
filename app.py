@@ -400,43 +400,151 @@ with aba3:
 
 with aba4:
 
-    st.header("Insights da Pesquisa")
+    st.header("Insights e Discussões")
 
     st.write(
-        "Esta seção apresenta descobertas e "
-        "interpretações sobre a distribuição "
-        "das bibliotecas brasileiras."
+        "Principais descobertas da análise exploratória "
+        "das bibliotecas públicas e comunitárias brasileiras."
     )
 
-    st.info(
-        "Estamos preparando uma análise "
-        "biblioteconômica aprofundada com base "
-        "nos resultados do projeto."
+    st.caption(
+        "Os indicadores abaixo consideram os filtros selecionados."
     )
 
-    st.subheader("🔎 Temas que serão investigados")
+    # Preparando indicadores
+    total_registros = len(df_filtrado)
+
+    regioes_contagem = df_filtrado["regiao"].value_counts()
+
+    municipios_contagem = (
+        df_filtrado
+        .groupby(["uf", "municipio"])
+        .size()
+    )
+
+    total_municipios = len(municipios_contagem)
+
+    municipios_uma = (municipios_contagem == 1).sum()
+
+    percentual_uma = (
+        municipios_uma / total_municipios * 100
+        if total_municipios > 0 else 0
+    )
+
+    # INSIGHT 1
+
+    with st.container(border=True):
+
+        st.subheader("01 | Distribuição territorial")
+
+        if not regioes_contagem.empty:
+
+            regiao_lider = regioes_contagem.index[0]
+            quantidade_lider = regioes_contagem.iloc[0]
+
+            percentual_lider = (
+                quantidade_lider / total_registros * 100
+            )
+
+            st.markdown(
+                f"**{regiao_lider}** apresenta a maior "
+                f"quantidade de registros no recorte selecionado, "
+                f"com **{quantidade_lider:,} bibliotecas**, "
+                f"representando **{percentual_lider:.2f}%** do total."
+            )
+
+        st.write(
+            "A distribuição territorial dos registros "
+            "permite identificar diferenças regionais "
+            "que merecem investigação aprofundada."
+        )
+
+    # INSIGHT 2
+
+    with st.container(border=True):
+
+        st.subheader("02 | Bibliotecas comunitárias")
+
+        comparacao = pd.crosstab(
+            df_filtrado["regiao"],
+            df_filtrado["tipo_biblioteca"]
+        )
+
+        if "COMUNITÁRIA" in comparacao.columns:
+
+            proporcao = (
+                comparacao["COMUNITÁRIA"]
+                / comparacao.sum(axis=1)
+                * 100
+            )
+
+            regiao_comunitaria = proporcao.idxmax()
+            percentual_comunitaria = proporcao.max()
+
+            st.markdown(
+                f"**{regiao_comunitaria}** apresenta "
+                f"a maior participação proporcional "
+                f"de bibliotecas comunitárias no recorte: "
+                f"**{percentual_comunitaria:.2f}%**."
+            )
+
+        else:
+            st.write(
+                "Não há registros comunitários "
+                "no recorte selecionado."
+            )
+
+        st.write(
+            "As diferenças na participação comunitária "
+            "podem orientar novas perguntas sobre "
+            "organização, gestão e acesso à informação."
+        )
+
+    # INSIGHT 3
+
+    with st.container(border=True):
+
+        st.subheader("03 | Distribuição municipal")
+
+        st.markdown(
+            f"Dos **{total_municipios:,} municípios** "
+            f"presentes no recorte, "
+            f"**{municipios_uma:,}** possuem apenas "
+            f"uma biblioteca cadastrada."
+        )
+
+        st.metric(
+            "Municípios com um registro",
+            f"{percentual_uma:.2f}%"
+        )
+
+        st.write(
+            "Esse resultado descreve a distribuição "
+            "dos registros municipais, mas não permite "
+            "avaliar isoladamente a suficiência "
+            "dos serviços bibliotecários."
+        )
+
+    # LIMITAÇÕES
+
+    st.subheader("Limitações da Pesquisa")
 
     st.markdown("""
-    **1. Distribuição territorial**
-
-    Comparação da quantidade de bibliotecas
-    cadastradas entre as regiões brasileiras.
-
-    **2. Bibliotecas comunitárias**
-
-    Análise da participação das bibliotecas
-    comunitárias nas diferentes regiões.
-
-    **3. Concentração municipal**
-
-    Investigação da quantidade de bibliotecas
-    cadastradas por município.
-
-    **4. Biblioteconomia e acesso à informação**
-
-    Reflexões sobre o papel das bibliotecas
-    e a importância das políticas públicas.
+    - Os resultados representam bibliotecas cadastradas.
+    - A ausência de registro não significa ausência de biblioteca.
+    - As quantidades absolutas não consideram o tamanho da população.
+    - A análise não avalia infraestrutura, acervo ou qualidade dos serviços.
+    - Os resultados devem ser interpretados considerando o recorte da base.
     """)
+
+    st.subheader("Próximas Investigações")
+
+    st.write(
+        "A próxima fase poderá relacionar a distribuição "
+        "das bibliotecas com indicadores populacionais "
+        "e territoriais, aprofundando a discussão "
+        "sobre acesso à informação."
+    )
 
 
 # ==========================================
