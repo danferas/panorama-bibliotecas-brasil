@@ -182,7 +182,7 @@ with aba1:
         color="Região",
         text="Quantidade",
         title="Distribuição Regional das Bibliotecas",
-        color_discrete_sequence=px.colors.qualitative.Pastel
+        color_discrete_sequence=["#38BDF8"]
     )
 
     fig_regiao.update_layout(
