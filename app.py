@@ -1,16 +1,39 @@
-
 import streamlit as st
 import pandas as pd
 import plotly.express as px
 
-# Configuração da página
+# ==========================================
+# CONFIGURAÇÃO
+# ==========================================
+
 st.set_page_config(
     page_title="Panorama das Bibliotecas no Brasil",
     page_icon="📚",
     layout="wide"
 )
 
-# Carregando dados
+# Tema escuro e cores padrão para todos os gráficos
+px.defaults.template = "plotly_dark"
+
+AZUL = "#38BDF8"
+AMARELO = "#FBBF24"
+CORES_TIPO = {"PÚBLICA": AZUL, "COMUNITÁRIA": AMARELO}
+
+
+def br(numero):
+    """Formata número no padrão brasileiro: 4691 -> 4.691"""
+    return f"{numero:,.0f}".replace(",", ".")
+
+
+def br_pct(valor):
+    """Formata percentual no padrão brasileiro: 35.28 -> 35,3%"""
+    return f"{valor:.1f}".replace(".", ",") + "%"
+
+
+# ==========================================
+# DADOS
+# ==========================================
+
 @st.cache_data
 def carregar_dados():
     return pd.read_csv(
@@ -18,11 +41,14 @@ def carregar_dados():
         encoding="utf-8-sig"
     )
 
+
 df = carregar_dados()
 
+# ==========================================
 # CABEÇALHO
+# ==========================================
 
-st.title("Panorama das Bibliotecas no Brasil")
+st.title("📚 Panorama das Bibliotecas no Brasil")
 
 st.markdown(
     "Análise exploratória da distribuição geográfica "
@@ -30,115 +56,69 @@ st.markdown(
 )
 
 st.caption(
+    "Fonte: Ministério da Cultura | "
     "Sistema Nacional de Bibliotecas Públicas | "
-    "Dados de referência: 2025–2026"
+    "Base de referência: 2025–2026"
 )
 
-st.divider()
+# ==========================================
+# FILTROS (cada filtro depende do anterior)
+# ==========================================
 
-# Filtros laterais
 st.sidebar.header("🔎 Explore os dados")
+st.sidebar.caption("Personalize sua análise selecionando os filtros.")
 
-st.sidebar.caption(
-    "Personalize sua análise selecionando os filtros."
-)
+df_filtrado = df
 
-# Filtro por região
 regiao = st.sidebar.selectbox(
     "🌎 Região",
-    ["Todas"] + sorted(df["regiao"].unique())
+    ["Todas"] + sorted(df_filtrado["regiao"].unique())
 )
+if regiao != "Todas":
+    df_filtrado = df_filtrado[df_filtrado["regiao"] == regiao]
 
-if regiao == "Todas":
-    df_regiao = df.copy()
-else:
-    df_regiao = df[df["regiao"] == regiao]
-
-# Filtro por estado
 estado = st.sidebar.selectbox(
     "📍 Estado",
-    ["Todos"] + sorted(df_regiao["uf"].unique())
+    ["Todos"] + sorted(df_filtrado["uf"].unique())
 )
+if estado != "Todos":
+    df_filtrado = df_filtrado[df_filtrado["uf"] == estado]
 
-if estado == "Todos":
-    df_estado = df_regiao.copy()
-else:
-    df_estado = df_regiao[df_regiao["uf"] == estado]
-
-# Filtro por tipo de biblioteca
 tipo = st.sidebar.selectbox(
     "📚 Tipo de biblioteca",
-    ["Todos"] + sorted(
-        df_estado["tipo_biblioteca"].unique()
-    )
+    ["Todos"] + sorted(df_filtrado["tipo_biblioteca"].unique())
 )
-
-if tipo == "Todos":
-    df_filtrado = df_estado.copy()
-else:
-    df_filtrado = df_estado[
-        df_estado["tipo_biblioteca"] == tipo
-    ]
+if tipo != "Todos":
+    df_filtrado = df_filtrado[df_filtrado["tipo_biblioteca"] == tipo]
 
 st.sidebar.divider()
+st.sidebar.info(f"📊 {br(len(df_filtrado))} registros encontrados")
 
-st.sidebar.info(
-    f"📊 {len(df_filtrado):,} registros encontrados"
-)
+# ==========================================
+# INDICADORES
+# ==========================================
 
-# Indicadores principais
 total = len(df_filtrado)
+publicas = (df_filtrado["tipo_biblioteca"] == "PÚBLICA").sum()
+comunitarias = (df_filtrado["tipo_biblioteca"] == "COMUNITÁRIA").sum()
 
-publicas = (
-    df_filtrado["tipo_biblioteca"] == "PÚBLICA"
-).sum()
-
-comunitarias = (
-    df_filtrado["tipo_biblioteca"] == "COMUNITÁRIA"
-).sum()
-
-municipios = (
-    df_filtrado[["uf", "municipio"]]
-    .drop_duplicates()
-    .shape[0]
-)
+# Município + UF, porque existem cidades com o mesmo nome em estados diferentes
+municipios_contagem = df_filtrado.groupby(["uf", "municipio"]).size()
+total_municipios = len(municipios_contagem)
 
 st.subheader("📊 Indicadores Gerais")
 
 col1, col2, col3, col4 = st.columns(4)
 
-with col1:
-    st.metric(
-        label="📚 Bibliotecas cadastradas",
-        value=f"{total:,}",
-        border=True
-    )
-
-with col2:
-    st.metric(
-        label="🏛️ Bibliotecas públicas",
-        value=f"{publicas:,}",
-        border=True
-    )
-
-with col3:
-    st.metric(
-        label="🤝 Bibliotecas comunitárias",
-        value=f"{comunitarias:,}",
-        border=True
-    )
-
-with col4:
-    st.metric(
-        label="📍 Municípios cadastrados",
-        value=f"{municipios:,}",
-        border=True
-    )
+col1.metric("📚 Bibliotecas cadastradas", br(total), border=True)
+col2.metric("🏛️ Bibliotecas públicas", br(publicas), border=True)
+col3.metric("🤝 Bibliotecas comunitárias", br(comunitarias), border=True)
+col4.metric("📍 Municípios com biblioteca", br(total_municipios), border=True)
 
 st.divider()
 
 # ==========================================
-# NAVEGAÇÃO DO DASHBOARD
+# ABAS
 # ==========================================
 
 aba1, aba2, aba3, aba4 = st.tabs([
@@ -148,65 +128,40 @@ aba1, aba2, aba3, aba4 = st.tabs([
     "Insights"
 ])
 
-
-# ==========================================
+# ------------------------------------------
 # ABA 1 - VISÃO GERAL
-# ==========================================
+# ------------------------------------------
 
 with aba1:
 
     st.header("Panorama Geral")
 
-    st.write(
-        "Visão geral da distribuição das bibliotecas "
-        "públicas e comunitárias cadastradas no Brasil."
-    )
+    # Se uma região foi escolhida, mostra os estados dela
+    if regiao == "Todas":
+        coluna, nome = "regiao", "Região"
+    else:
+        coluna, nome = "uf", "Estado"
 
-    st.subheader("Bibliotecas por Região")
+    st.subheader(f"Bibliotecas por {nome}")
 
-    dados_regiao = (
-        df_filtrado["regiao"]
-        .value_counts()
-        .reset_index()
-    )
+    dados_local = df_filtrado[coluna].value_counts().reset_index()
+    dados_local.columns = [nome, "Quantidade"]
 
-    dados_regiao.columns = [
-        "Região",
-        "Quantidade"
-    ]
-
-    fig_regiao = px.bar(
-        dados_regiao,
-        x="Região",
+    fig_local = px.bar(
+        dados_local,
+        x=nome,
         y="Quantidade",
-        color="Região",
         text="Quantidade",
-        title="Distribuição Regional das Bibliotecas",
-        color_discrete_sequence=["#38BDF8"]
+        title=f"Distribuição por {nome}",
+        color_discrete_sequence=[AZUL]
     )
 
-    fig_regiao.update_layout(
-        template="plotly_dark",
-        showlegend=False
-    )
-
-    st.plotly_chart(
-        fig_regiao,
-        width="stretch"
-    )
+    st.plotly_chart(fig_local, width="stretch")
 
     st.subheader("Tipos de Bibliotecas")
 
-    dados_tipo = (
-        df_filtrado["tipo_biblioteca"]
-        .value_counts()
-        .reset_index()
-    )
-
-    dados_tipo.columns = [
-        "Tipo",
-        "Quantidade"
-    ]
+    dados_tipo = df_filtrado["tipo_biblioteca"].value_counts().reset_index()
+    dados_tipo.columns = ["Tipo", "Quantidade"]
 
     fig_tipo = px.pie(
         dados_tipo,
@@ -214,75 +169,42 @@ with aba1:
         values="Quantidade",
         hole=0.55,
         title="Composição das Bibliotecas Cadastradas",
-        color_discrete_map={
-            "PÚBLICA": "#38BDF8",
-            "COMUNITÁRIA": "#FBBF24"
-        },
-        color="Tipo"
+        color="Tipo",
+        color_discrete_map=CORES_TIPO
     )
+    fig_tipo.update_traces(textinfo="percent+label")
 
-    fig_tipo.update_traces(
-        textinfo="percent+label"
-    )
+    st.plotly_chart(fig_tipo, width="stretch")
 
-    st.plotly_chart(
-        fig_tipo,
-        width="stretch"
-    )
-
-
-# ==========================================
+# ------------------------------------------
 # ABA 2 - DISTRIBUIÇÃO GEOGRÁFICA
-# ==========================================
+# ------------------------------------------
 
 with aba2:
 
     st.header("Distribuição Geográfica")
 
-    st.write(
-        "Explore os estados e municípios com "
-        "mais bibliotecas cadastradas."
-    )
+    # Com um único estado selecionado, o ranking de estados teria só uma barra
+    if estado == "Todos":
+        st.subheader("Ranking dos Estados")
 
-    # Ranking estadual
+        dados_estados = (
+            df_filtrado["uf"].value_counts().head(10).reset_index()
+        )
+        dados_estados.columns = ["Estado", "Quantidade"]
 
-    st.subheader("Ranking dos Estados")
+        fig_estados = px.bar(
+            dados_estados,
+            x="Quantidade",
+            y="Estado",
+            orientation="h",
+            text="Quantidade",
+            title="10 Estados com Mais Bibliotecas",
+            color_discrete_sequence=[AZUL]
+        )
+        fig_estados.update_layout(yaxis={"categoryorder": "total ascending"})
 
-    dados_estados = (
-        df_filtrado["uf"]
-        .value_counts()
-        .head(10)
-        .reset_index()
-    )
-
-    dados_estados.columns = [
-        "Estado",
-        "Quantidade"
-    ]
-
-    fig_estados = px.bar(
-        dados_estados,
-        x="Quantidade",
-        y="Estado",
-        orientation="h",
-        text="Quantidade",
-        title="10 Estados com Mais Bibliotecas",
-        color_discrete_sequence=["#38BDF8"]
-    )
-
-    fig_estados.update_layout(
-        yaxis={
-            "categoryorder": "total ascending"
-        },
-        template="plotly_dark"
-    )
-
-    st.plotly_chart(
-        fig_estados,
-        width="stretch"
-    )
-
-    # Ranking municipal
+        st.plotly_chart(fig_estados, width="stretch")
 
     st.subheader("Ranking Municipal")
 
@@ -291,17 +213,11 @@ with aba2:
         .groupby(["uf", "municipio"])
         .size()
         .reset_index(name="Quantidade")
-        .sort_values(
-            "Quantidade",
-            ascending=False
-        )
+        .sort_values("Quantidade", ascending=False)
         .head(15)
     )
-
     dados_municipios["Localidade"] = (
-        dados_municipios["municipio"]
-        + " - "
-        + dados_municipios["uf"]
+        dados_municipios["municipio"] + " - " + dados_municipios["uf"]
     )
 
     fig_municipios = px.bar(
@@ -311,26 +227,18 @@ with aba2:
         orientation="h",
         text="Quantidade",
         title="15 Municípios com Mais Bibliotecas",
-        color_discrete_sequence=["#FBBF24"]
+        color_discrete_sequence=[AMARELO]
     )
-
     fig_municipios.update_layout(
-        yaxis={
-            "categoryorder": "total ascending"
-        },
-        template="plotly_dark",
+        yaxis={"categoryorder": "total ascending"},
         height=650
     )
 
-    st.plotly_chart(
-        fig_municipios,
-        width="stretch"
-    )
+    st.plotly_chart(fig_municipios, width="stretch")
 
-
-# ==========================================
-# ABA 3 - ANÁLISES
-# ==========================================
+# ------------------------------------------
+# ABA 3 - ANÁLISES COMPARATIVAS
+# ------------------------------------------
 
 with aba3:
 
@@ -345,187 +253,98 @@ with aba3:
         df_filtrado["regiao"],
         df_filtrado["tipo_biblioteca"]
     )
+    tabela.index.name = "Região"
+    tabela.columns.name = None
+
+    # Percentual de cada tipo dentro da própria região
+    percentual = tabela.div(tabela.sum(axis=1), axis=0).mul(100).round(1)
 
     st.subheader("Quantidade por Região e Tipo")
 
-    st.dataframe(tabela)
+    tabela_exibicao = tabela.copy()
+    tabela_exibicao["Total"] = tabela_exibicao.sum(axis=1)
+    st.dataframe(tabela_exibicao)
 
-    # Percentuais calculados dentro de cada região
-
-    percentual = (
-        tabela
-        .div(tabela.sum(axis=1), axis=0)
-        .mul(100)
-        .round(2)
+    dados_percentuais = percentual.reset_index().melt(
+        id_vars="Região",
+        var_name="Tipo",
+        value_name="Percentual"
     )
 
-    dados_percentuais = (
-        percentual
-        .reset_index()
-        .melt(
-            id_vars="regiao",
-            var_name="Tipo",
-            value_name="Percentual"
-        )
-    )
-
-    fig = px.bar(
+    fig_percentual = px.bar(
         dados_percentuais,
-        x="regiao",
+        x="Região",
         y="Percentual",
         color="Tipo",
         barmode="stack",
+        text_auto=".1f",
         title="Participação Percentual por Região",
-        color_discrete_map={
-            "PÚBLICA": "#38BDF8",
-            "COMUNITÁRIA": "#FBBF24"
-        }
+        color_discrete_map=CORES_TIPO
     )
+    fig_percentual.update_layout(yaxis_title="Percentual (%)")
 
-    fig.update_layout(
-        yaxis_title="Percentual (%)",
-        xaxis_title="Região",
-        template="plotly_dark"
-    )
+    st.plotly_chart(fig_percentual, width="stretch")
 
-    st.plotly_chart(
-        fig,
-        width="stretch"
-    )
-
-
-# ==========================================
+# ------------------------------------------
 # ABA 4 - INSIGHTS
-# ==========================================
+# ------------------------------------------
 
 with aba4:
 
     st.header("Insights e Discussões")
 
-    st.write(
-        "Principais descobertas da análise exploratória "
-        "das bibliotecas públicas e comunitárias brasileiras."
-    )
-
-    st.caption(
-        "Os indicadores abaixo consideram os filtros selecionados."
-    )
-
-    # Preparando indicadores
-    total_registros = len(df_filtrado)
-
-    regioes_contagem = df_filtrado["regiao"].value_counts()
-
-    municipios_contagem = (
-        df_filtrado
-        .groupby(["uf", "municipio"])
-        .size()
-    )
-
-    total_municipios = len(municipios_contagem)
+    st.caption("Os indicadores abaixo consideram os filtros selecionados.")
 
     municipios_uma = (municipios_contagem == 1).sum()
-
     percentual_uma = (
         municipios_uma / total_municipios * 100
         if total_municipios > 0 else 0
     )
 
     # INSIGHT 1
-
     with st.container(border=True):
-
         st.subheader("01 | Distribuição territorial")
 
-        if not regioes_contagem.empty:
+        regioes_contagem = df_filtrado["regiao"].value_counts()
+        regiao_lider = regioes_contagem.index[0]
+        quantidade_lider = regioes_contagem.iloc[0]
 
-            regiao_lider = regioes_contagem.index[0]
-            quantidade_lider = regioes_contagem.iloc[0]
-
-            percentual_lider = (
-                quantidade_lider / total_registros * 100
-            )
-
-            st.markdown(
-                f"**{regiao_lider}** apresenta a maior "
-                f"quantidade de registros no recorte selecionado, "
-                f"com **{quantidade_lider:,} bibliotecas**, "
-                f"representando **{percentual_lider:.2f}%** do total."
-            )
-
-        st.write(
-            "A distribuição territorial dos registros "
-            "permite identificar diferenças regionais "
-            "que merecem investigação aprofundada."
+        st.markdown(
+            f"**{regiao_lider}** apresenta a maior quantidade de registros "
+            f"no recorte selecionado, com **{br(quantidade_lider)} bibliotecas**, "
+            f"representando **{br_pct(quantidade_lider / total * 100)}** do total."
         )
 
     # INSIGHT 2
-
     with st.container(border=True):
-
         st.subheader("02 | Bibliotecas comunitárias")
 
-        comparacao = pd.crosstab(
-            df_filtrado["regiao"],
-            df_filtrado["tipo_biblioteca"]
-        )
-
-        if "COMUNITÁRIA" in comparacao.columns:
-
-            proporcao = (
-                comparacao["COMUNITÁRIA"]
-                / comparacao.sum(axis=1)
-                * 100
-            )
-
-            regiao_comunitaria = proporcao.idxmax()
-            percentual_comunitaria = proporcao.max()
+        if "COMUNITÁRIA" in tabela.columns:
+            proporcao = tabela["COMUNITÁRIA"] / tabela.sum(axis=1) * 100
 
             st.markdown(
-                f"**{regiao_comunitaria}** apresenta "
-                f"a maior participação proporcional "
-                f"de bibliotecas comunitárias no recorte: "
-                f"**{percentual_comunitaria:.2f}%**."
+                f"**{proporcao.idxmax()}** apresenta a maior participação "
+                f"proporcional de bibliotecas comunitárias no recorte: "
+                f"**{br_pct(proporcao.max())}**."
             )
-
         else:
-            st.write(
-                "Não há registros comunitários "
-                "no recorte selecionado."
-            )
-
-        st.write(
-            "As diferenças na participação comunitária "
-            "podem orientar novas perguntas sobre "
-            "organização, gestão e acesso à informação."
-        )
+            st.write("Não há registros comunitários no recorte selecionado.")
 
     # INSIGHT 3
-
     with st.container(border=True):
-
         st.subheader("03 | Distribuição municipal")
 
         st.markdown(
-            f"Dos **{total_municipios:,} municípios** "
-            f"presentes no recorte, "
-            f"**{municipios_uma:,}** possuem apenas "
-            f"uma biblioteca cadastrada."
-        )
-
-        st.metric(
-            "Municípios com um registro",
-            f"{percentual_uma:.2f}%"
+            f"Dos **{br(total_municipios)} municípios** presentes no recorte, "
+            f"**{br(municipios_uma)}** possuem apenas uma biblioteca cadastrada "
+            f"(**{br_pct(percentual_uma)}**)."
         )
 
         st.write(
-            "Esse resultado descreve a distribuição "
-            "dos registros municipais, mas não permite "
-            "avaliar isoladamente a suficiência "
-            "dos serviços bibliotecários."
+            "Esse resultado descreve a distribuição dos registros, mas não "
+            "permite avaliar isoladamente a suficiência dos serviços "
+            "bibliotecários."
         )
-
-    # LIMITAÇÕES
 
     st.subheader("Limitações da Pesquisa")
 
@@ -540,24 +359,16 @@ with aba4:
     st.subheader("Próximas Investigações")
 
     st.write(
-        "A próxima fase poderá relacionar a distribuição "
-        "das bibliotecas com indicadores populacionais "
-        "e territoriais, aprofundando a discussão "
-        "sobre acesso à informação."
+        "A próxima fase poderá relacionar a distribuição das bibliotecas "
+        "com indicadores populacionais e territoriais, aprofundando a "
+        "discussão sobre acesso à informação."
     )
-
 
 # ==========================================
 # RODAPÉ
 # ==========================================
 
 st.divider()
-
-st.caption(
-    "Fonte: Ministério da Cultura | "
-    "Sistema Nacional de Bibliotecas Públicas | "
-    "Base de referência: 2025–2026"
-)
 
 st.caption(
     "Os resultados representam bibliotecas cadastradas. "
